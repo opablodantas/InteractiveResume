@@ -1,12 +1,5 @@
-streamlit==1.28.1
-python-dotenv==1.0.0
-pypdf==3.17.4
-faiss-cpu==1.7.4
-chromadb==0.4.22
-tiktoken==0.5.2
-numpy==1.24.3
-pandas==2.0.3
-openai==0.28.1
-langchain==0.0.353
-langchain-community==0.0.20
-protobuf==3.20.3
+streamlit>=1.50,<2
+anthropic>=2.20,<3
+mcp>=2.3,<3
+pydantic>=2.11,<3
+PyYAML>=6.0,<7

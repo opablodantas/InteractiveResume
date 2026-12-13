@@ -1,0 +1,161 @@
+# Fonte única da verdade do currículo do Pablo.
+# Tudo o que o assistente sabe sai DAQUI, via servidor MCP (resume_mcp/server.py).
+# Para atualizar o currículo, edite este arquivo; não é preciso reindexar nada.
+#
+# Regra de privacidade: só entram dados profissionais e de disponibilidade.
+# Pretensão salarial, família, endereço e afins ficam FORA do repositório público.
+
+perfil:
+  nome: Pablo Dantas
+  titulo: Engenheiro de IA | Cientista e Analista de Dados
+  resumo: >-
+    Formado em Ciência da Computação, Pablo constrói aplicações com LLMs
+    (RAG, agentes, MCP) e automações que resolvem problemas reais de operação.
+    No trabalho atual, desenvolve sistemas internos que aceleraram processos
+    em mais de 60% e reduziram erros manuais em mais de 90%.
+  objetivo:
+    cargo_principal: Engenheiro de IA
+    cargos_alternativos:
+      - Cientista de Dados
+      - Analista de Dados
+    motivacao: >-
+      Pablo quer trabalhar com IA e dados porque gosta de responder tanto
+      "o que aconteceu?" (análise) quanto "o que vai acontecer?" (modelos
+      preditivos e IA generativa), sempre ligando a tecnologia a ganho
+      operacional mensurável.
+  localizacao:
+    regiao: Grande São Paulo (Embu-Guaçu, SP)
+    presencial_preferido:
+      - São Paulo
+      - Barueri
+    aceita_mudanca: true
+  disponibilidade:
+    horario: Flexível, sem preferência de horário
+    periodo_experiencia: Aceita período de experiência de 3 meses
+  idiomas:
+    - idioma: Português
+      nivel: Nativo
+    - idioma: Inglês
+      nivel: Intermediário
+    - idioma: Espanhol
+      nivel: Intermediário
+  cnh: B
+  contato:
+    github: https://github.com/opablodantas
+    # TODO(Pablo): adicionar LinkedIn e e-mail profissional
+  interesses:
+    - Aprendizado contínuo ("conhecimento nunca é demais")
+    - Atividade física
+
+experiencias:
+  - empresa: Lojas Mimi
+    local: Santo Amaro, São Paulo - SP
+    cargo_registro: Auxiliar de Escritório
+    atuacao_real: Desenvolvimento de aplicações internas e automação de processos
+    atual: true
+    resumo: >-
+      Registrado como auxiliar de escritório, Pablo atua na prática como
+      desenvolvedor de soluções internas, desenhando aplicações sob medida
+      junto aos tomadores de decisão.
+    impacto:
+      - Processos internos mais de 60% mais rápidos com soluções semiautomáticas
+      - Redução de mais de 90% dos erros humanos (escrita e digitação)
+      - Aumento de produtividade e eficiência operacional da equipe
+    entregas:
+      - nome: Sistema de Operações
+        descricao: >-
+          Sistema interno para transferências entre lojas, formulário de
+          trocas, consulta de informações de produtos e busca de fornecedores
+          nas planilhas existentes.
+        url: https://sistemaoperacoes-mimi.streamlit.app/
+      - nome: Solicitação de Placas
+        descricao: Agiliza a solicitação de placas de sinalização para as lojas.
+        url: https://solicitarplaca-mimi.streamlit.app/
+      - nome: Pedidos a fornecedores
+        descricao: Simplificação do envio de pedidos para fornecedores.
+      - nome: Planilhas financeiras
+        descricao: >-
+          Automação do preenchimento das planilhas de pagamento de
+          transferências e de correção de custo.
+      - nome: Integração com a API do Varejo Fácil
+        descricao: >-
+          Base para alterar o preço de venda dos produtos a partir de uma
+          planilha Excel, usando a API do ERP Varejo Fácil.
+        status: em andamento
+    tecnologias: [Python, Streamlit, Pandas, Excel, APIs REST, Varejo Fácil API]
+
+projetos:
+  - nome: Email Agent Market
+    destaque: true
+    motivo_orgulho: >-
+      É o projeto de maior orgulho do Pablo porque leva um agente de IA a um
+      fluxo real de atendimento: o sistema entende a intenção do cliente e
+      responde com o tom e a precisão de um atendente humano, liberando a
+      equipe para o que de fato exige atenção.
+    descricao: >-
+      Sistema que responde e-mails de clientes com base em intenção e
+      contexto, no cenário de varejo. Conhece produtos, políticas e
+      procedimentos e responde cada cliente de forma personalizada.
+    impacto:
+      - Atendentes só respondem o que realmente exige um humano
+      - Mais eficiência e qualidade no atendimento
+      - Menos erros de comunicação e priorização do que importa
+    tecnologias: [Python, LLMs, Agentes de IA, Classificação de intenção]
+
+  - nome: Currículo Interativo
+    destaque: false
+    descricao: >-
+      Este projeto. Em vez de uma folha estática, o recrutador conversa com
+      um assistente que conhece a trajetória do Pablo e pode avaliar o fit
+      com uma vaga. O currículo é exposto por um servidor MCP, então também
+      pode ser plugado diretamente no Claude, Cursor ou outro cliente MCP.
+    impacto:
+      - Experiência diferente para recrutadores, disponível 24/7
+      - Avaliação de aderência a vagas com evidências do currículo
+    tecnologias: [Python, MCP, Claude API, Tool calling, Streamlit]
+    url: https://github.com/opablodantas/InteractiveResume
+
+  - nome: TaskBoost SecretarIA
+    destaque: false
+    descricao: >-
+      Assistente virtual corporativo que responde dúvidas com base em
+      documentos internos da empresa (documentos fictícios na demonstração).
+    impacto:
+      - Apoio ao treinamento de colaboradores novos
+      - Respostas imediatas a clientes, 24 horas por dia, 7 dias por semana
+      - Central de atendimento livre para focar no que é urgente
+    tecnologias: [Python, RAG, LangChain, Streamlit, LLMs]
+
+  - nome: Curriculum Analyzer
+    destaque: false
+    descricao: >-
+      Aplicação web que faz triagem comparativa de currículos: compara até 3
+      currículos com uma vaga ao mesmo tempo e devolve uma nota de
+      compatibilidade de 0 a 100 para cada um.
+    impacto:
+      - Pode reduzir em pelo menos 50% o tempo gasto em um processo seletivo
+      - RH mais eficiente, preciso e orientado a dados
+    tecnologias: [Python, LLMs, Streamlit, Análise de texto]
+
+formacao:
+  - curso: Ciência da Computação (Bacharelado)
+    instituicao: Universidade Nove de Julho (UNINOVE)
+    status: concluído
+  - curso: Formação Engenheiro de IA
+    instituicao: Data Science Academy
+    status: em andamento
+
+habilidades:
+  - categoria: IA generativa
+    itens: [LLMs, RAG, Agentes de IA, MCP (Model Context Protocol), Tool calling, Engenharia de prompt, LangChain]
+  - categoria: Programação
+    itens: [Python, APIs REST, Integração de sistemas]
+  - categoria: Dados
+    itens: [Pandas, Análise de dados, Ciência de dados, Excel]
+  - categoria: Produto e entrega
+    itens: [Streamlit, Automação de processos, Levantamento de requisitos com áreas de negócio]
+
+# Perguntas que o assistente NÃO responde e para onde direciona.
+fora_do_escopo:
+  pretensao_salarial: A pretensão salarial é tratada diretamente com o Pablo durante o processo seletivo.
+  vida_pessoal: O assistente só fala da trajetória profissional do Pablo.
