@@ -1,347 +1,190 @@
-# ===============================
-# 📦 Imports e Configurações Iniciais
-# ===============================
-import os
-import streamlit as st
-import warnings
+"""Currículo Interativo - Pablo Dantas.
 
-from langchain_community.document_loaders import PyPDFLoader
-from langchain_community.embeddings import OpenAIEmbeddings
-from langchain_community.vectorstores import Chroma
-from langchain_community.llms import OpenAI
-from langchain.chains.question_answering import load_qa_chain
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain.prompts import PromptTemplate
-
-warnings.filterwarnings("ignore")
-
-# ===============================
-# 🔐 OpenAI API Key (Streamlit Cloud)
-# ===============================
-if "OPENAI_API_KEY" not in st.secrets:
-    st.error("❌ OPENAI_API_KEY não encontrada em st.secrets.")
-    st.stop()
-
-OPENAI_API_KEY = st.secrets["OPENAI_API_KEY"]
-
-# ===============================
-# 🎨 Configuração da Página
-# ===============================
-st.set_page_config(
-    page_title="Assistente Virtual - Pablo Dantas",
-    page_icon="🤖",
-    layout="wide",
-    initial_sidebar_state="collapsed"
-)
-
-# ===============================
-# 🎨 CSS
-# ===============================
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
-
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
-}
-
-.main-header {
-    font-size: 2.4rem;
-    font-weight: 800;
-    color: #2563EB;
-    text-align: center;
-    margin-top: 1rem;
-}
-
-.sub-description {
-    font-size: 1.05rem;
-    font-weight: 500;
-    color: #4B5563;
-    text-align: center;
-    margin-top: -0.5rem;
-    margin-bottom: 2rem;
-}
-
-.suggestion-box {
-    background-color: #F3F4F6;
-    border: 1px solid #E5E7EB;
-    border-radius: 12px;
-    padding: 1.2rem;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    min-height: 120px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-}
-
-.suggestion-box:hover {
-    background-color: #E5E7EB;
-    border-color: #2563EB;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 6px rgba(37,99,235,0.1);
-}
-
-.suggestion-icon {
-    font-size: 2rem;
-    margin-bottom: 0.5rem;
-}
-
-.suggestion-text {
-    font-size: 0.95rem;
-    font-weight: 500;
-    color: #1F2937;
-    line-height: 1.4;
-}
-
-.user-message {
-    background-color: #DBEAFE;
-    padding: 1rem;
-    border-radius: 10px;
-    margin: 0.3rem 0;
-    text-align: right;
-    color: #1E3A8A;
-    font-size: 0.95rem;
-    font-weight: 500;
-    border-left: 4px solid #2563EB;
-}
-
-.assistant-message {
-    background-color: #F3F4F6;
-    padding: 1rem;
-    border-radius: 10px;
-    margin: 0.3rem 0;
-    text-align: left;
-    color: #111827;
-    font-size: 0.95rem;
-    border-left: 4px solid #6B7280;
-}
-
-#MainMenu, header, footer {
-    visibility: hidden;
-}
-
-.stButton > button {
-    background-color: #2563EB;
-    color: white;
-    border: none;
-    padding: 0.5rem 2rem;
-    border-radius: 8px;
-    font-weight: 600;
-    transition: all 0.3s ease;
-}
-
-.stButton > button:hover {
-    background-color: #1D4ED8;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 4px rgba(37,99,235,0.2);
-}
-</style>
-""", unsafe_allow_html=True)
-
-# ===============================
-# 🧠 Sessão
-# ===============================
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-# ===============================
-# 🧠 Embeddings + Chroma
-# ===============================
-persist_directory = "db_curriculo"
-
-embedding_model = OpenAIEmbeddings(
-    openai_api_key=OPENAI_API_KEY
-)
-
-@st.cache_resource
-def carregar_ou_criar_index():
-    curriculo_dir = "curriculo_pdf"
-    pdf_path = os.path.join(curriculo_dir, "pablo_resume.pdf")
-    
-    if not os.path.exists(pdf_path):
-        st.error(f"❌ Arquivo não encontrado: {pdf_path}")
-        st.error("Certifique-se de que o arquivo 'pablo_resume.pdf' está na pasta 'curriculo_pdf'")
-        return None
-    
-    if os.path.exists(persist_directory):
-        try:
-            return Chroma(
-                persist_directory=persist_directory,
-                embedding_function=embedding_model
-            )
-        except Exception as e:
-            st.warning("⚠️ Recriando índice devido a incompatibilidade...")
-            import shutil
-            shutil.rmtree(persist_directory)
-    
-    # Carregar PDF específico
-    loader = PyPDFLoader(pdf_path)
-    documentos = loader.load()
-    
-    if not documentos:
-        st.error("❌ Não foi possível carregar o PDF.")
-        return None
-    
-    # Dividir texto em chunks para melhor processamento
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=200,
-        length_function=len,
-    )
-    
-    documentos = text_splitter.split_documents(documentos)
-    
-    # Criar e persistir o índice
-    vectorstore = Chroma.from_documents(
-        documentos,
-        embedding_model,
-        collection_name="curriculo-index",
-        persist_directory=persist_directory
-    )
-    
-    vectorstore.persist()
-    return vectorstore
-
-# ===============================
-# 🔧 Prompt + LLM
-# ===============================
-template = """
-Você é o assistente virtual de Pablo Dantas, profissional de Ciência de Dados e Desenvolvedor Python.
-
-Sempre fale na terceira pessoa.
-Nunca use "eu", "meu", "minha" ou "nós".
-
-Baseie suas respostas exclusivamente nas informações do currículo fornecido.
-Se algo não constar no currículo, diga claramente que não consta.
-Seja específico e detalhado quando possível.
-
-Contexto:
-{context}
-
-Pergunta:
-{question}
-
-Resposta:
+Chat em Streamlit que conversa com o Claude. O Claude não recebe o currículo
+no prompt: ele consulta o servidor MCP (resume_mcp/server.py) por ferramentas,
+exatamente como faria no Claude Desktop ou no Cursor.
 """
 
-prompt = PromptTemplate(
-    input_variables=["context", "question"],
-    template=template
-)
+from __future__ import annotations
 
-llm = OpenAI(
-    openai_api_key=OPENAI_API_KEY,
-    temperature=0.5,
-    max_tokens=500
-)
+import asyncio
+import json
+import os
 
-chain = load_qa_chain(
-    llm,
-    chain_type="stuff",
-    prompt=prompt
-)
+import anthropic
+import streamlit as st
 
-# ===============================
-# 🔍 Função RAG
-# ===============================
-def obter_resposta(pergunta):
-    index = carregar_ou_criar_index()
-    
-    if not index:
-        return "❌ O sistema de currículo não está disponível."
-    
-    # Buscar documentos relevantes com maior número de chunks
-    docs = index.similarity_search(pergunta, k=5)
-    
-    if not docs:
-        return "Desculpe, não encontrei informações relevantes no currículo para responder sua pergunta."
-    
-    try:
-        resposta = chain.run(
-            input_documents=docs,
-            question=pergunta
-        )
-        return resposta
-    except Exception as e:
-        return f"❌ Erro ao gerar resposta: {str(e)}"
+from resume_mcp.agent import DEFAULT_MODEL, run_turn
 
-# ===============================
-# 🧩 UI
-# ===============================
-st.markdown('<h1 class="main-header">🤖 Assistente Virtual - Pablo Dantas</h1>', unsafe_allow_html=True)
-st.markdown('<div class="sub-description">Currículo falante com IA - Pergunte sobre a trajetória profissional de Pablo</div>', unsafe_allow_html=True)
+MAX_PERGUNTAS_POR_SESSAO = 20
+MAX_CARACTERES = 6000  # cabe uma descrição de vaga colada
+HISTORICO_ENVIADO = 10  # últimas mensagens que vão para o modelo
 
-# ===============================
-# 💡 Sugestões de Perguntas
-# ===============================
-st.markdown("### 💡 Sugestões de Perguntas")
-col1, col2, col3 = st.columns(3)
+TOOL_LABELS = {
+    "obter_perfil": "perfil profissional",
+    "listar_experiencias": "experiências",
+    "listar_projetos": "projetos",
+    "detalhar_projeto": "detalhes do projeto",
+    "listar_formacao": "formação",
+    "buscar_habilidade": "habilidades",
+    "avaliar_fit_vaga": "aderência à vaga",
+}
 
-sugestoes = [
-    {
-        "icon": "🏆",
-        "texto": "Qual projeto o Pablo sente mais orgulho e o motivo disso?",
-        "pergunta": "Qual projeto o Pablo sente mais orgulho e o motivo disso?"
-    },
-    {
-        "icon": "📊",
-        "texto": "Qual o impacto de Pablo no trabalho atual?",
-        "pergunta": "Qual o impacto de Pablo no trabalho atual?"
-    },
-    {
-        "icon": "🎯",
-        "texto": "Qual área Pablo quer trabalhar e por que?",
-        "pergunta": "Qual área Pablo quer trabalhar e por que?"
-    }
+SUGESTOES = [
+    ("🏆", "Qual é o projeto de maior orgulho do Pablo e por quê?"),
+    ("📊", "Qual o impacto do Pablo no trabalho atual?"),
+    ("🎯", "Que cargo o Pablo busca e por quê?"),
+    ("🧩", "O Pablo tem experiência com agentes de IA e RAG?"),
 ]
 
-for col, sugestao in zip([col1, col2, col3], sugestoes):
-    with col:
-        # Criar um container clicável
-        if st.button(
-            f"{sugestao['icon']}\n\n{sugestao['texto']}",
-            key=f"sugestao_{sugestao['texto'][:20]}",
-            use_container_width=True,
-        ):
-            # Adicionar a pergunta ao histórico e gerar resposta
-            st.session_state.messages.append({"role": "user", "content": sugestao['pergunta']})
-            with st.spinner("🔍 Pesquisando no currículo..."):
-                resposta = obter_resposta(sugestao['pergunta'])
-            st.session_state.messages.append({"role": "assistant", "content": resposta})
-            st.rerun()
 
-st.markdown("<br>", unsafe_allow_html=True)
+def segredo(nome: str, padrao: str | None = None) -> str | None:
+    try:
+        if nome in st.secrets:
+            return str(st.secrets[nome])
+    except FileNotFoundError:
+        pass
+    return os.environ.get(nome, padrao)
 
-# ===============================
-# 💬 Histórico
-# ===============================
-if st.session_state.messages:
-    for msg in st.session_state.messages:
-        if msg["role"] == "user":
-            st.markdown(f'<div class="user-message">👤 <strong>Você:</strong><br>{msg["content"]}</div>', unsafe_allow_html=True)
-        else:
-            st.markdown(f'<div class="assistant-message">🤖 <strong>Assistente:</strong><br>{msg["content"]}</div>', unsafe_allow_html=True)
 
-# ===============================
-# 🗑️ Limpar Conversa
-# ===============================
-col1, col2, col3 = st.columns([1, 1, 1])
-with col2:
-    if st.button("🧹 Limpar Conversa", use_container_width=True):
-        st.session_state.messages = []
-        st.rerun()
+def causa_raiz(exc: BaseException) -> BaseException:
+    """O cliente MCP roda em TaskGroup: erros chegam embrulhados em ExceptionGroup."""
+    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        exc = exc.exceptions[0]
+    return exc
 
-# ===============================
-# 💭 Input
-# ===============================
-pergunta = st.chat_input("💭 Digite sua pergunta sobre o Pablo...")
+
+def mensagem_de_erro(exc: BaseException) -> str:
+    raiz = causa_raiz(exc)
+    if isinstance(raiz, anthropic.AuthenticationError):
+        return "⚠️ A chave da API do Claude é inválida. Avise o Pablo, por favor."
+    if isinstance(raiz, anthropic.RateLimitError):
+        return "⚠️ Muitas perguntas ao mesmo tempo. Tente de novo em alguns segundos."
+    if isinstance(raiz, anthropic.APIStatusError):
+        return f"⚠️ O serviço de IA retornou um erro ({raiz.status_code}). Tente novamente em instantes."
+    if isinstance(raiz, anthropic.APIConnectionError):
+        return "⚠️ Não foi possível conectar ao serviço de IA. Tente novamente em instantes."
+    return f"⚠️ Erro inesperado ({type(raiz).__name__}). Tente novamente."
+
+
+st.set_page_config(page_title="Currículo Interativo - Pablo Dantas", page_icon="🤖", layout="centered")
+
+API_KEY = segredo("ANTHROPIC_API_KEY")
+MODEL = segredo("ANTHROPIC_MODEL", DEFAULT_MODEL)
+MCP_URL = segredo("MCP_SERVER_URL")
+
+if not API_KEY:
+    st.error("Configure `ANTHROPIC_API_KEY` em `.streamlit/secrets.toml` ou como variável de ambiente.")
+    st.stop()
+
+st.session_state.setdefault("messages", [])
+st.session_state.setdefault("perguntas", 0)
+
+# ---------------------------------------------------------------------------
+# Cabeçalho
+# ---------------------------------------------------------------------------
+st.title("🤖 Currículo Interativo - Pablo Dantas")
+st.caption(
+    "Converse com um assistente que consulta o currículo do Pablo em tempo real via "
+    "**MCP (Model Context Protocol)**. Cole uma descrição de vaga para ver a aderência."
+)
+
+with st.expander("Como funciona / use no seu Claude"):
+    st.markdown(
+        """
+O currículo vive em um arquivo estruturado (`data/resume.yaml`) servido por um
+**servidor MCP**. A cada pergunta, o Claude decide quais ferramentas chamar
+(`listar_projetos`, `buscar_habilidade`, `avaliar_fit_vaga`...) e responde só com o
+que elas retornam. As consultas feitas aparecem acima de cada resposta.
+
+O mesmo servidor funciona em qualquer cliente MCP. Para conversar com o currículo
+no seu Claude Desktop ou Claude Code, veja o
+[README do projeto](https://github.com/opablodantas/InteractiveResume#use-no-seu-cliente-mcp).
+"""
+    )
+
+# ---------------------------------------------------------------------------
+# Sugestões
+# ---------------------------------------------------------------------------
+pergunta_clicada = None
+if not st.session_state.messages:
+    cols = st.columns(2)
+    for i, (icone, texto) in enumerate(SUGESTOES):
+        if cols[i % 2].button(f"{icone} {texto}", key=f"sug_{i}", use_container_width=True):
+            pergunta_clicada = texto
+
+
+def mostrar_ferramentas(tools: list[dict]) -> None:
+    if tools:
+        nomes = ", ".join(dict.fromkeys(TOOL_LABELS.get(t["name"], t["name"]) for t in tools))
+        st.caption(f"🔧 Consultou: {nomes}")
+
+
+# ---------------------------------------------------------------------------
+# Histórico (st.markdown sem unsafe_allow_html: HTML do usuário não é executado)
+# ---------------------------------------------------------------------------
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"], avatar="👤" if msg["role"] == "user" else "🤖"):
+        if msg["role"] == "assistant":
+            mostrar_ferramentas(msg.get("tools", []))
+        st.markdown(msg["content"])
+
+pergunta = st.chat_input("Pergunte sobre o Pablo ou cole uma descrição de vaga...") or pergunta_clicada
+
+# ---------------------------------------------------------------------------
+# Nova pergunta
+# ---------------------------------------------------------------------------
 if pergunta:
-    st.session_state.messages.append({"role": "user", "content": pergunta})
-    with st.spinner("🔍 Pesquisando no currículo..."):
-        resposta = obter_resposta(pergunta)
-    st.session_state.messages.append({"role": "assistant", "content": resposta})
+    pergunta = pergunta.strip()[:MAX_CARACTERES]
+    with st.chat_message("user", avatar="👤"):
+        st.markdown(pergunta)
+
+    with st.chat_message("assistant", avatar="🤖"):
+        if st.session_state.perguntas >= MAX_PERGUNTAS_POR_SESSAO:
+            st.warning("Limite de perguntas desta sessão atingido. Recarregue a página para recomeçar.")
+            st.stop()
+
+        status = st.empty()
+        corpo = st.empty()
+        ferramentas: list[dict] = []
+
+        def on_tool(nome: str, args: dict) -> None:
+            ferramentas.append({"name": nome, "input": args})
+            nomes = ", ".join(dict.fromkeys(TOOL_LABELS.get(t["name"], t["name"]) for t in ferramentas))
+            status.caption(f"🔎 Consultando: {nomes}...")
+
+        # turnos que deram erro não voltam para o modelo
+        validas = [m for m in st.session_state.messages if not m.get("erro")]
+        historico = validas[-HISTORICO_ENVIADO:] + [{"role": "user", "content": pergunta}]
+        try:
+            resultado = asyncio.run(
+                run_turn(
+                    [{"role": m["role"], "content": m["content"]} for m in historico],
+                    api_key=API_KEY,
+                    model=MODEL,
+                    mcp_url=MCP_URL,
+                    on_text=lambda t: corpo.markdown(t + " ▌"),
+                    on_tool=on_tool,
+                )
+            )
+            resposta = resultado.text or "Não consegui gerar uma resposta. Tente reformular a pergunta."
+            erro = False
+        except Exception as exc:  # noqa: BLE001
+            resposta = mensagem_de_erro(exc)
+            erro = True
+            print(f"[erro] {exc!r}")
+
+        status.empty()
+        mostrar_ferramentas(ferramentas)
+        corpo.markdown(resposta)
+
+    st.session_state.perguntas += 1
+    st.session_state.messages += [
+        {"role": "user", "content": pergunta, "erro": erro},
+        {"role": "assistant", "content": resposta, "tools": ferramentas, "erro": erro},
+    ]
+    print(json.dumps({"evento": "pergunta", "ferramentas": [t["name"] for t in ferramentas]}))
+
+if st.session_state.messages and st.button("🧹 Limpar conversa"):
+    st.session_state.messages = []
     st.rerun()

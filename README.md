@@ -1,98 +1,131 @@
+# Currículo Interativo: Pablo Dantas
 
+> Um currículo que conversa. Recrutadores fazem perguntas ou colam uma vaga, e um agente
+> (Claude) responde consultando o currículo por meio de um **servidor MCP**.
 
-# **Assistente Virtual - Pablo Dantas**
+[![tests](https://github.com/opablodantas/InteractiveResume/actions/workflows/tests.yml/badge.svg)](https://github.com/opablodantas/InteractiveResume/actions/workflows/tests.yml)
 
-Este projeto consiste em um **assistente virtual interativo**, desenvolvido utilizando **Streamlit**, **LangChain**, **FAISS** e **OpenAI GPT-3.5**. O assistente foi projetado para responder a perguntas sobre o perfil profissional de **Pablo Dantas**, um profissional em **Ciência de Dados** e **Desenvolvimento Python**. O objetivo é fornecer uma experiência interativa para recrutadores ou outros interessados em conhecer as habilidades, experiências e projetos do Pablo de forma rápida e eficiente.
+## Por que isso existe
 
-## **Funcionalidades**
+Em quase todo processo seletivo, o recrutador tem uma folha estática e poucos minutos.
+Aqui ele pode perguntar o que importa para a vaga ("ele já usou RAG em produção?") e
+receber a resposta com evidência, ou colar a descrição da vaga e ver a aderência.
 
-* **Resposta a Perguntas**: O assistente responde a perguntas sobre o currículo de Pablo, fornecendo informações detalhadas e relevantes com base em documentos carregados.
-* **Consultas Rápidas**: Permite que os usuários escolham entre perguntas rápidas sobre o objetivo profissional, projetos realizados, habilidades e formação acadêmica de Pablo.
-* **Memória de Conversa**: O assistente mantém o histórico da conversa, permitindo um contexto contínuo entre perguntas.
-* **Carregamento Dinâmico de Dados**: Utiliza um arquivo PDF do currículo de Pablo para criar um índice de dados e fornecer respostas baseadas nesse conteúdo.
+## Arquitetura
 
-## **Tecnologias Utilizadas**
-
-* **Streamlit**: Framework utilizado para criar a interface de usuário interativa.
-* **LangChain**: Biblioteca usada para criar uma cadeia de conversação e integração com o modelo GPT-3.5.
-* **OpenAI GPT-3.5**: Modelo de linguagem utilizado para gerar as respostas do assistente.
-* **FAISS**: Biblioteca usada para indexação e busca eficiente em grandes volumes de dados (como o conteúdo do currículo em PDF).
-* **Python**: Linguagem de programação utilizada no desenvolvimento do projeto.
-* **HTML/CSS**: Utilizado para personalização da interface do usuário.
-
-## **Como Executar o Projeto**
-
-### **Requisitos**
-
-Certifique-se de ter as seguintes dependências instaladas:
-
-* Python 3.8 ou superior
-* Bibliotecas Python:
-
-  * `streamlit`
-  * `langchain`
-  * `faiss-cpu`
-  * `openai`
-  * `pyPDF`
-  * `python-dotenv`
-  * `streamlit-chat`
-
-Você pode instalar essas dependências usando o comando após clonar este repositório:
-
-```bash
-pip install requirements.txt
+```mermaid
+flowchart LR
+    R[Recrutador] -->|pergunta| UI[Streamlit<br/>app.py]
+    UI --> AG[Agente<br/>resume_mcp/agent.py]
+    AG <-->|tool calling| C[Claude API]
+    AG <-->|MCP: stdio ou HTTP| S[Servidor MCP<br/>resume_mcp/server.py]
+    S --> Y[(data/resume.yaml)]
+    D[Claude Desktop / Claude Code / Cursor] <-->|MCP| S
 ```
 
-### **Configuração de Ambiente**
+| Peça | O que faz |
+|---|---|
+| `data/resume.yaml` | **Fonte única da verdade.** Currículo estruturado e validado com Pydantic. Atualizar = editar o YAML. |
+| `resume_mcp/server.py` | Servidor MCP com 7 ferramentas somente leitura, 1 resource e 2 prompts. As regras do assistente ficam nas `instructions` do servidor. |
+| `resume_mcp/agent.py` | Loop do agente: entrega as ferramentas MCP ao Claude, executa as que ele pedir e devolve os resultados até haver resposta final. |
+| `app.py` | Interface de chat com streaming, memória da conversa e transparência ("🔧 Consultou: projetos, habilidades"). |
 
-Antes de rodar o assistente, você precisa configurar a chave da API da **OpenAI**. Para isso:
+### Ferramentas MCP
 
-1. Crie uma conta na [OpenAI](https://platform.openai.com/).
-2. Gere uma chave de API.
-3. Adicione sua chave de API no arquivo `.env` ou nas configurações de ambiente.
+| Ferramenta | Para quê |
+|---|---|
+| `obter_perfil` | Resumo, objetivo, região, disponibilidade, idiomas, contato |
+| `listar_experiencias` | Experiências com impacto mensurável e links das entregas |
+| `listar_projetos` / `detalhar_projeto(nome)` | Projetos (aceita nome parcial e sem acento) |
+| `listar_formacao` | Graduação e cursos |
+| `buscar_habilidade(termo)` | Tem ou não tem, e **onde** aparece no currículo |
+| `avaliar_fit_vaga(descricao_vaga)` | Cruza a vaga com o currículo: forças com evidência, lacunas, cargo e localização |
 
-Exemplo de arquivo `.env`:
+Resource: `curriculo://completo` (Markdown). Prompts: `apresentar_pablo`, `avaliar_vaga`.
+
+### Por que MCP em vez de RAG
+
+A primeira versão usava RAG (embeddings + Chroma). Para um currículo de ~1.500 tokens isso
+atrapalhava mais do que ajudava: o texto era picotado em pedaços, a busca trazia quase tudo
+de qualquer jeito, e cada consulta pagava embeddings sem ganho de precisão.
+
+| | v1: RAG | v2: MCP |
+|---|---|---|
+| Dados | PDF em prosa | YAML estruturado e validado |
+| Recuperação | Similaridade vetorial em chunks | Ferramentas com significado (`buscar_habilidade`, `avaliar_fit_vaga`) |
+| Respostas sobre lacunas | O LLM "acha" | Determinístico: a ferramenta diz o que não consta |
+| Atualizar o currículo | Regerar índice | Editar o YAML |
+| Reuso | Só no app | Qualquer cliente MCP |
+| Testes | Nenhum | Unitários + ponta a ponta + evals |
+
+RAG continua sendo a escolha certa para bases grandes e não estruturadas, como no
+TaskBoost SecretarIA. Aqui o problema é outro: dados pequenos, estruturados e com perguntas previsíveis.
+
+## Rodando localmente
+
+Requer Python 3.11+.
 
 ```bash
-OPENAI_API_KEY="sua-chave-aqui"
-```
+git clone https://github.com/opablodantas/InteractiveResume.git
+cd InteractiveResume
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
 
-### **Execução do Projeto**
-
-1. Após configurar a chave da API, rode o seguinte comando para iniciar o aplicativo Streamlit:
-
-```bash
+cp .streamlit/secrets.toml.example .streamlit/secrets.toml   # coloque sua ANTHROPIC_API_KEY
 streamlit run app.py
 ```
 
-2. A interface do assistente será carregada automaticamente no seu navegador.
+Por padrão o app sobe o servidor MCP local via stdio. Para usar um servidor remoto,
+defina `MCP_SERVER_URL`.
 
-### **Estrutura do Projeto**
+## Use no seu cliente MCP
 
-```
-.
-├── curriculo_pdf/            # Pasta que contém o currículo PDF de Pablo
-│   └── pablo_resume.pdf      # Arquivo PDF com o currículo de Pablo
-├── app.py                    # Arquivo principal do aplicativo Streamlit
-├── .env                      # Arquivo de configuração com chave da API OpenAI (opcional)
-└── requirements.txt          # Dependências do projeto
+**Claude Code**
+
+```bash
+claude mcp add curriculo-pablo -- python -m resume_mcp.server
 ```
 
-### **Como Funciona**
+**Claude Desktop** (`claude_desktop_config.json`)
 
-1. **Carregamento do Currículo**: O currículo de Pablo é armazenado em formato PDF na pasta `curriculo_pdf/`. Esse arquivo é carregado e indexado usando o **FAISS**.
-2. **Processamento de Perguntas**: Quando o usuário faz uma pergunta, o assistente busca no índice de documentos para fornecer respostas relevantes. Caso não haja índice, o assistente utiliza um template básico para responder.
-3. **Interatividade**: O assistente possui botões de consulta rápida para facilitar a interação com perguntas frequentes sobre projetos, habilidades, formação e objetivo profissional.
-4. **Memória de Conversa**: O assistente mantém o histórico de interação com o usuário, permitindo um fluxo contínuo e contextualmente relevante nas conversas.
+```json
+{
+  "mcpServers": {
+    "curriculo-pablo": {
+      "command": "python",
+      "args": ["-m", "resume_mcp.server"],
+      "cwd": "/caminho/para/InteractiveResume"
+    }
+  }
+}
+```
 
-## **Exemplo de Uso**
+**Servidor remoto (Streamable HTTP)**: para publicar e conectar por URL:
 
-1. Ao abrir o aplicativo, o usuário será apresentado a um painel com informações sobre o assistente e opções de perguntas rápidas.
-2. O usuário pode clicar nas perguntas rápidas ou digitar uma pergunta personalizada.
-3. O assistente responde com base nas informações do currículo de Pablo ou conforme a conversa se desenvolve.
+```bash
+python -m resume_mcp.server --http --host 0.0.0.0 --port 8000   # endpoint em /mcp
+```
 
+Depois é só perguntar: *"Avalie o Pablo para esta vaga: ..."*.
 
+## Qualidade
 
-## **Licença**
+```bash
+pytest -q                                   # unitários + servidor MCP real + loop do agente (sem API)
+ANTHROPIC_API_KEY=... python -m evals.run_evals   # 10 perguntas-padrão contra o Claude real
+```
 
-Este projeto está licenciado sob a Licença MIT - veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+Os evals (`evals/cases.yaml`) cobrem: uso da ferramenta certa, fatos esperados, recusa de
+salário e vida pessoal, honestidade sobre habilidades ausentes, prompt injection e resposta em inglês.
+
+## Privacidade e custo
+
+- O repositório contém só dados profissionais e de disponibilidade. Pretensão salarial e
+  vida pessoal ficam fora, e o assistente orienta a tratar esses temas diretamente com o Pablo.
+- Ferramentas somente leitura, limite de 20 perguntas por sessão e 6.000 caracteres por mensagem, no
+  máximo 5 rodadas de ferramenta por pergunta. Modelo padrão: `claude-haiku-5-5`,
+  configurável por `ANTHROPIC_MODEL`.
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
